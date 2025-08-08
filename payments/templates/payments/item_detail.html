@@ -1,0 +1,54 @@
+{% extends 'payments/base.html' %}
+
+{% block title %}Buy {{ item.name }}{% endblock %}
+
+{% block content %}
+<h1>{{ item.name }}</h1>
+
+<div class="item-card">
+    <div class="description">{{ item.description }}</div>
+    <div class="price">{{ item.price }} {{ item.currency }}</div>
+    <button id="buy-button" class="buy-button">Buy</button>
+    <div id="error-message" class="error" style="display: none;"></div>
+</div>
+
+<script type="text/javascript">
+    var stripe = Stripe('{{ stripe_publishable_key }}');
+    var buyButton = document.getElementById('buy-button');
+    var errorMessage = document.getElementById('error-message');
+    
+    buyButton.addEventListener('click', function() {
+        buyButton.disabled = true;
+        buyButton.textContent = 'Loading...';
+        errorMessage.style.display = 'none';
+        
+        // Create a new Checkout Session using the server-side endpoint
+        fetch('/buy/{{ item.id }}/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            }
+        })
+        .then(response => response.json())
+        .then(session => {
+            if (session.error) {
+                throw new Error(session.error);
+            }
+            return stripe.redirectToCheckout({ sessionId: session.id });
+        })
+        .then(function (result) {
+            if (result.error) {
+                throw new Error(result.error.message);
+            }
+        })
+        .catch(function(error) {
+            console.error('Error:', error);
+            errorMessage.textContent = 'Error: ' + error.message;
+            errorMessage.style.display = 'block';
+            buyButton.disabled = false;
+            buyButton.textContent = 'Buy';
+        });
+    });
+</script>
+{% endblock %}
